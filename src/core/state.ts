@@ -2,13 +2,14 @@ import { makeRng } from './rng';
 import type { GameState, Loc, UnitInst } from './types';
 import { FIELD_COLS, FIELD_ROWS } from '../data/layout';
 import { COMMON_PER_WOOD, SELL_GOLD, START } from '../data/economy';
+import { MOBS_PER_ROUND } from '../data/waves';
 import { UNITS } from '../data/units';
 
 export function newGame(seed: number): GameState {
   return {
     v: 1, seed, rng: makeRng(seed),
     round: 1, roundT: 0, phase: 'wave', lostBy: null,
-    bossT: 0, spawnLeft: 0, spawnT: 0,
+    bossT: 0, spawnLeft: MOBS_PER_ROUND, spawnT: 0,
     gold: START.gold, wood: START.wood, commonSold: 0, wisps: START.wisps,
     field: new Array(FIELD_COLS * FIELD_ROWS).fill(null), storage: [], mobs: [], nextId: 1,
     upgrades: { common: 0, uncommon: 0, special: 0, rare: 0, legend: 0 },
