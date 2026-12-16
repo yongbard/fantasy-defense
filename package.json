@@ -8,7 +8,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sim": "node src/tools/sim.ts"
+    "sim": "node src/tools/sim.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

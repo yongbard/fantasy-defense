@@ -38,11 +38,12 @@ test('빈 칸으로 옮기면 원래 자리는 빔, 칸 → 보관함 끝으로�
 
 test('흔함 5 기를 팔면 목재 +1, 4 기는 0', () => {
   const st = newGame(1);
+  const w0 = st.wood;
   for (let i = 0; i < 5; i++) addUnit(st, 'swordsman');
   for (let i = 0; i < 4; i++) sellUnit(st, { at: 'field', i });
-  expect(st.wood).toBe(0);
+  expect(st.wood).toBe(w0);
   sellUnit(st, { at: 'field', i: 4 });
-  expect(st.wood).toBe(1);
+  expect(st.wood).toBe(w0 + 1);
   expect(st.field.every(u => u === null)).toBe(true);
 });
 
