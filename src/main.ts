@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
+import { GameScene } from './game/GameScene';
+import { TitleScene } from './game/TitleScene';
 
-class TitleScene extends Phaser.Scene {
-  constructor() { super('title'); }
-  create() { this.add.text(360, 640, '판타지 랜덤 디펜스', { fontSize: '40px', color: '#eee6d8' }).setOrigin(0.5); }
-}
+// ?perf=1 은 몹 99·전설 30 을 깐 판으로 바로 들어가 fps 를 보인다
+const perf = new URLSearchParams(location.search).has('perf');
 
-new Phaser.Game({
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   backgroundColor: '#14101c',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 720, height: 1280 },
-  scene: [TitleScene],
+  scene: perf ? [GameScene, TitleScene] : [TitleScene, GameScene],
 });
+if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game; // 개발 중 콘솔 확인용
