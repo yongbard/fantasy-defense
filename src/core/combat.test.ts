@@ -4,7 +4,7 @@ import type { UnitDef } from './types';
 
 const def = (id: string, more: Partial<UnitDef>): UnitDef => ({
   id, name: id, grade: 'legend', glyph: 'x', atk: 1, interval: 1, range: 1, dmg: 'phys', splash: 0,
-  armorAura: 0, slowAura: 0, atkAura: 0, aspdAura: 0, skills: [], ...more,
+  armorAura: 0, slowAura: 0, atkAura: 0, aspdAura: 0, skills: [], tags: [], ...more,
 });
 
 test('방어 0 은 배율 1, 10 은 0.625, -10 은 약 1.461', () => {

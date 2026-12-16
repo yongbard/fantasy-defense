@@ -54,7 +54,7 @@ export function useHighRoll(st: GameState): UnitInst | null {
 }
 
 export function upgradeGroup(g: Grade): UpgradeGroup {
-  return g === 'unique' ? 'special' : g;
+  return g === 'unique' ? 'special' : g === 'randomOnly' ? 'random' : g === 'hidden' ? 'legend' : g;
 }
 
 export function upgradeCost(group: UpgradeGroup, level: number): number {

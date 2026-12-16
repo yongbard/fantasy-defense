@@ -1,7 +1,8 @@
 import type { Rng } from './rng';
 
-export type Grade = 'common' | 'uncommon' | 'special' | 'unique' | 'rare' | 'legend';
-// 흔함 안흔함 특별함 특수함 희귀함 전설
+export type Grade = 'common' | 'uncommon' | 'special' | 'unique' | 'rare' | 'randomOnly' | 'legend' | 'hidden';
+// 흔함 안흔함 특별함 특수함 희귀함 랜덤전용 전설 히든
+export type Tag = 'fly' | 'blink'; // 날기·순간이동: 크립 칸에 들어갈 수 있다
 export type DmgType = 'phys' | 'magic' | 'blast'; // blast = 방어력 무시 단일 큰 한 방
 export type Effect =
   | { kind: 'damage'; mult: number; radius: number } // 공격력 × mult, radius 0 이면 대상만
@@ -16,6 +17,7 @@ export interface UnitDef {
   atk: number; interval: number; range: number; dmg: DmgType; splash: number;
   armorAura: number; slowAura: number; atkAura: number; aspdAura: number; // 오라는 칸에 있을 때 라인 전체
   skills: Skill[];
+  tags: Tag[];
 }
 export interface Recipe { out: string; mats: string[]; wood: number; gold: number } // mats 는 중복 허용
 
@@ -25,7 +27,7 @@ export interface Mob {
   armor: number; mres: number; speed: number; stun: number; gold: number; wood: number;
   shred: { armor: number; t: number }[]; // 발동형 방깎이 남은 시간
 }
-export type UpgradeGroup = 'common' | 'uncommon' | 'special' | 'rare' | 'legend'; // 특수함은 special 묶음
+export type UpgradeGroup = 'common' | 'uncommon' | 'special' | 'rare' | 'random' | 'legend'; // 특수함은 special, 히든은 legend 묶음
 export type Fx =
   | { k: 'hit'; from: number; to: number; dmg: DmgType } // from 칸 번호, to 몹 id
   | { k: 'skill'; slot: number; x: number; y: number; radius: number }

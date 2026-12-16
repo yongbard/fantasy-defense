@@ -12,7 +12,7 @@ type Tab = 'storage' | 'wisp' | 'gamble' | 'upgrade' | 'book' | 'info';
 const TOP = 805, BOTTOM = 1180; // 내용 칸
 const TIER_NAME: Record<Tier, string> = { low: '하급', mid: '중급', high: '고급' };
 const DMG_NAME = { phys: '물리', magic: '마법', blast: '폭발' } as const;
-const GROUPS: [UpgradeGroup, string][] = [['common', '흔함'], ['uncommon', '안흔함'], ['special', '특별·특수'], ['rare', '희귀'], ['legend', '전설']];
+const GROUPS: [UpgradeGroup, string][] = [['common', '흔함'], ['uncommon', '안흔함'], ['special', '특별·특수'], ['rare', '희귀'], ['random', '랜덤전용'], ['legend', '전설']];
 const BOOK_GRADES: Grade[] = ['uncommon', 'special', 'rare', 'legend'];
 
 const bump = (n: number) => (n < 24 ? n + 3 : n);
@@ -197,8 +197,8 @@ export class Panels {
   private upgrades() {
     const st = this.scene.st;
     GROUPS.forEach(([g, name], i) => {
-      const y = TOP + 40 + i * 70, lv = st.upgrades[g], cost = upgradeCost(g, lv);
-      this.add(this.scene.add.graphics()).fillStyle(GRADE_COLOR[g], 1).fillCircle(40, y, 10);
+      const y = TOP + 36 + i * 62, lv = st.upgrades[g], cost = upgradeCost(g, lv);
+      this.add(this.scene.add.graphics()).fillStyle(GRADE_COLOR[g === 'random' ? 'randomOnly' : g], 1).fillCircle(40, y, 10);
       this.txt(64, y, `${name}  Lv ${lv}  (공격력 +${lv * UPGRADE[g].atkPct}%)`, 24).setOrigin(0, 0.5);
       this.btn(600, y, 200, 56, `강화 ${cost}금`, () => upgrade(st, g), st.gold >= cost, 22);
     });

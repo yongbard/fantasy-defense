@@ -128,3 +128,8 @@ test('돈 도박은 판 시간 쿨타임이 있다: 바로 다시 못 하고, �
   for (let i = 0; i < Math.round(MONEY_GAMBLE_CD / 0.05); i++) step(st);
   expect(moneyGamble(st, 'low')).not.toBeNull();
 });
+
+test('강화 묶음: hidden 은 legend, randomOnly 는 random', () => {
+  expect(upgradeGroup('hidden')).toBe('legend');
+  expect(upgradeGroup('randomOnly')).toBe('random');
+});
