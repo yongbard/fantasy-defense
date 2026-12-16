@@ -38,11 +38,11 @@ export interface GameState {
   round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | null;
   bossT: number; spawnLeft: number; spawnT: number;
   gold: number; wood: number; commonSold: number; wisps: number;
-  field: (UnitInst | null)[]; storage: UnitInst[]; mobs: Mob[]; nextId: number;
+  field: (UnitInst | null)[]; storage: UnitInst[]; story: (UnitInst | null)[]; creep: (UnitInst | null)[]; mobs: Mob[]; nextId: number;
   upgrades: Record<UpgradeGroup, number>;
   gambleWins: number; highRolls: number; midOpen: boolean;
   moneyCd: number; // 돈 도박 쿨타임(판 시간 초)
   seen: string[]; // 만든 적 있는 유닛 id (도감)
   fx: Fx[]; // 그리기용, 저장 안 함, 장면이 매 프레임 비움
 }
-export type Loc = { at: 'field'; i: number } | { at: 'storage'; i: number };
+export type Loc = { at: 'field' | 'storage' | 'story' | 'creep'; i: number }; // story·creep 은 칸 수가 정해진 자리

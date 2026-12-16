@@ -81,3 +81,22 @@ test('missing: 흔함이 없으면 잎에서 멈춘다, 이미 가진 목표는 
   expect(missing(st, 'ranger').have).toBe(true);
   expect(UNITS.ranger).toBeDefined();
 });
+
+test('조합 재료는 보관함 → 크립 → 스토리 → 칸 순서로 가져온다', () => {
+  // ranger = archer + rogue: 도적이 크립·칸에, 궁수가 스토리·칸에 있으면 크립 도적·스토리 궁수를 쓴다
+  const st = newGame(1);
+  addUnit(st, 'rogue'); addUnit(st, 'archer'); addUnit(st, 'rogue'); addUnit(st, 'archer');
+  moveUnit(st, { at: 'field', i: 2 }, { at: 'creep', i: 0 });
+  moveUnit(st, { at: 'field', i: 3 }, { at: 'story', i: 0 });
+  craft(st, 'ranger');
+  expect(st.creep[0]).toBeNull();
+  expect(st.story[0]).toBeNull();
+  expect(st.field.filter(u => u).map(u => u!.def).sort()).toEqual(['archer', 'ranger', 'rogue']);
+});
+
+test('isKnown: 히든은 도감에 있을 때만', async () => {
+  const { isKnown } = await import('./craft');
+  expect(isKnown('knight', new Set())).toBe(true);
+  expect(isKnown('phantom', new Set())).toBe(false);
+  expect(isKnown('phantom', new Set(['phantom']))).toBe(true);
+});
