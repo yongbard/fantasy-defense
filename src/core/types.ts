@@ -1,3 +1,5 @@
+import type { Rng } from './rng';
+
 export type Grade = 'common' | 'uncommon' | 'special' | 'unique' | 'rare' | 'legend';
 // 흔함 안흔함 특별함 특수함 희귀함 전설
 export type DmgType = 'phys' | 'magic' | 'blast'; // blast = 방어력 무시 단일 큰 한 방
@@ -16,3 +18,28 @@ export interface UnitDef {
   skills: Skill[];
 }
 export interface Recipe { out: string; mats: string[]; wood: number; gold: number } // mats 는 중복 허용
+
+export interface UnitInst { uid: number; def: string; cd: number; mana: number }
+export interface Mob {
+  id: number; boss: boolean; s: number; hp: number; maxHp: number;
+  armor: number; mres: number; speed: number; stun: number; gold: number; wood: number;
+  shred: { armor: number; t: number }[]; // 발동형 방깎이 남은 시간
+}
+export type UpgradeGroup = 'common' | 'uncommon' | 'special' | 'rare' | 'legend'; // 특수함은 special 묶음
+export type Fx =
+  | { k: 'hit'; from: number; to: number; dmg: DmgType } // from 칸 번호, to 몹 id
+  | { k: 'skill'; slot: number; x: number; y: number; radius: number }
+  | { k: 'dead'; x: number; y: number; gold: number }
+  | { k: 'alarm' } | { k: 'round'; round: number } | { k: 'boss'; round: number };
+export interface GameState {
+  v: 1; seed: number; rng: Rng;
+  round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | null;
+  bossT: number; spawnLeft: number; spawnT: number;
+  gold: number; wood: number; commonSold: number; wisps: number;
+  field: (UnitInst | null)[]; storage: UnitInst[]; mobs: Mob[]; nextId: number;
+  upgrades: Record<UpgradeGroup, number>;
+  gambleWins: number; highRolls: number; midOpen: boolean;
+  seen: string[]; // 만든 적 있는 유닛 id (도감)
+  fx: Fx[]; // 그리기용, 저장 안 함, 장면이 매 프레임 비움
+}
+export type Loc = { at: 'field'; i: number } | { at: 'storage'; i: number };
