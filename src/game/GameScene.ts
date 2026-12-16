@@ -249,6 +249,7 @@ export class GameScene extends Phaser.Scene {
     clearSave(localStorage);
     const st = this.st;
     const msg = st.phase === 'won' ? '승리!' : st.lostBy === 'line' ? '라인이 무너졌습니다' : '보스를 잡지 못했습니다';
+    this.add.zone(360, 640, 720, 1280).setInteractive().setDepth(50); // 뒤의 패널·칸을 못 누르게 막는다
     const g = this.add.graphics().setDepth(50);
     g.fillStyle(0x000000, 0.7).fillRect(0, 0, 720, 1280);
     g.fillStyle(0x2a2238, 1).fillRoundedRect(110, 440, 500, 360, 20);
@@ -256,7 +257,7 @@ export class GameScene extends Phaser.Scene {
     text(this, 360, 520, msg, 40, st.phase === 'won' ? '#ffd76a' : INK).setOrigin(0.5).setDepth(51);
     text(this, 360, 590, `${st.round}라운드까지`, 28, '#b8a9d9').setOrigin(0.5).setDepth(51);
     const b = button(this, 360, 710, 280, 84, '새 판', () => this.scene.start('game', { state: newGame(Date.now() % 1e9) }), 32);
-    for (const o of [b.g, b.t]) o.setDepth(51);
+    for (const o of [b.g, b.t, b.zone]) o.setDepth(51);
   }
 }
 

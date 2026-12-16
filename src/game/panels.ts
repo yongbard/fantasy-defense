@@ -15,6 +15,7 @@ const DMG_NAME = { phys: '물리', magic: '마법', blast: '폭발' } as const;
 const GROUPS: [UpgradeGroup, string][] = [['common', '흔함'], ['uncommon', '안흔함'], ['special', '특별·특수'], ['rare', '희귀'], ['legend', '전설']];
 const BOOK_GRADES: Grade[] = ['uncommon', 'special', 'rare', 'legend'];
 
+const bump = (n: number) => (n < 24 ? n + 3 : n);
 const gradeName = (g: Grade) => GRADE_NAME[g];
 const tableText = (t: [Grade, number][]) => t.map(([g]) => gradeName(g)).join('·');
 
@@ -66,9 +67,10 @@ export class Panels {
   }
 
   private add<T extends Phaser.GameObjects.GameObject>(o: T): T { this.objs.push(o); return o; }
-  private txt(x: number, y: number, s: string, size = 24, color = INK) { return this.add(text(this.scene, x, y, s, size, color)); }
+  // 폰에서는 0.54배쯤으로 줄어서 작은 글자는 3 키운다
+  private txt(x: number, y: number, s: string, size = 24, color = INK) { return this.add(text(this.scene, x, y, s, bump(size), color)); }
   private btn(x: number, y: number, w: number, h: number, label: string, on: () => void, enabled = true, size = 22) {
-    const b = button(this.scene, x, y, w, h, label, () => { on(); this.rebuild(); }, size);
+    const b = button(this.scene, x, y, w, h, label, () => { on(); this.rebuild(); }, bump(size));
     b.set(undefined, enabled);
     this.objs.push(b.g, b.t, b.zone);
     return b;
