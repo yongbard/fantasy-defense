@@ -2,11 +2,13 @@ import { auras, hitDamage, mobSpeed, type Auras } from './combat';
 import { unitAtk } from './economy';
 import { pathPos, slotPos } from './path';
 import { rand } from './rng';
+import { storyTick } from './story';
 import type { Effect, GameState, Mob, UnitDef, UnitInst } from './types';
 import { UNITS } from '../data/units';
 import {
   BONUS_ROUND, BOSS_SEC, LAST_ROUND, LINE_ALARM, LINE_LIMIT, MOBS_PER_ROUND, ROUND_SEC, SPAWN_GAP, bossSpec, isBossRound, mobSpec,
 } from '../data/waves';
+import { STORY_LOSS } from '../data/stories';
 
 export const TICK = 0.05;
 
@@ -31,6 +33,7 @@ const lineCount = (st: GameState) => st.mobs.reduce((n, m) => n + (m.boss ? 0 : 
 function startRound(st: GameState, r: number) {
   st.round = r;
   st.wisps++;
+  if (r === STORY_LOSS.round && st.storyIdx < STORY_LOSS.need) { st.phase = 'lost'; st.lostBy = 'story'; return; }
   if (isBossRound(r)) {
     st.phase = 'boss';
     st.bossT = BOSS_SEC;
@@ -117,6 +120,7 @@ export function step(st: GameState): void {
   }
 
   st.field.forEach((u, i) => { if (u) attack(st, u, i, a); });
+  storyTick(st, a.atkPct);
 
   let bossDied = false;
   st.mobs = st.mobs.filter(m => {

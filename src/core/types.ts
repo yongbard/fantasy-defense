@@ -21,6 +21,9 @@ export interface UnitDef {
   skills: Skill[];
   tags: Tag[];
 }
+export type Reward =
+  | { k: 'gold'; n: number } | { k: 'wood'; n: number } | { k: 'wisp'; w: WispKind; n: number }
+  | { k: 'highRoll'; n: number } | { k: 'units'; grade: Grade; n: number } | { k: 'choice' };
 export interface Recipe { out: string; mats: string[]; wood: number; gold: number } // mats 는 중복 허용
 
 export interface UnitInst { uid: number; def: string; cd: number; mana: number }
@@ -34,13 +37,16 @@ export type Fx =
   | { k: 'hit'; from: number; to: number; dmg: DmgType } // from 칸 번호, to 몹 id
   | { k: 'skill'; slot: number; x: number; y: number; radius: number }
   | { k: 'dead'; x: number; y: number; gold: number }
-  | { k: 'alarm' } | { k: 'round'; round: number } | { k: 'boss'; round: number };
+  | { k: 'alarm' } | { k: 'round'; round: number } | { k: 'boss'; round: number }
+  | { k: 'story'; idx: number } | { k: 'creep'; tier: number };
 export interface GameState {
   v: 1; seed: number; rng: Rng;
-  round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | null;
+  round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | 'story' | null;
   bossT: number; spawnLeft: number; spawnT: number;
   gold: number; wood: number; commonSold: number; wisps: number; // wisps = 랜덤 위습
   extraWisps: Record<ExtraWisp, number>;
+  storyIdx: number; storyHp: number; storyChoice: boolean; // storyIdx 13 이면 다 깸, storyChoice = 10번 고르기 대기
+  creepTier: number; creepKills: number; creepHp: number; creepWait: number;
   field: (UnitInst | null)[]; storage: UnitInst[]; story: (UnitInst | null)[]; creep: (UnitInst | null)[]; mobs: Mob[]; nextId: number;
   upgrades: Record<UpgradeGroup, number>;
   gambleWins: number; highRolls: number; midOpen: boolean;

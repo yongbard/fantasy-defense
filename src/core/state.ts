@@ -3,6 +3,7 @@ import type { GameState, Loc, UnitInst } from './types';
 import { CREEP_SLOTS, FIELD_COLS, FIELD_ROWS, STORY_SLOTS } from '../data/layout';
 import { COMMON_PER_WOOD, SELL_GOLD, START } from '../data/economy';
 import { MOBS_PER_ROUND } from '../data/waves';
+import { CREEP, STORIES } from '../data/stories';
 import { UNITS } from '../data/units';
 
 export function newGame(seed: number): GameState {
@@ -12,6 +13,8 @@ export function newGame(seed: number): GameState {
     bossT: 0, spawnLeft: MOBS_PER_ROUND, spawnT: 0,
     gold: START.gold, wood: START.wood, commonSold: 0, wisps: START.wisps,
     extraWisps: { commonPick: 0, uncommon: 0, special: 0, rare: 0, legend: 0 },
+    storyIdx: 0, storyHp: STORIES[0].hp, storyChoice: false,
+    creepTier: 0, creepKills: 0, creepHp: CREEP.tiers[0].hp, creepWait: 0,
     field: new Array(FIELD_COLS * FIELD_ROWS).fill(null), storage: [], mobs: [], nextId: 1,
     story: new Array(STORY_SLOTS).fill(null), creep: new Array(CREEP_SLOTS).fill(null),
     upgrades: { common: 0, uncommon: 0, special: 0, rare: 0, random: 0, legend: 0 },

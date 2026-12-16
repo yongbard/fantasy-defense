@@ -71,6 +71,7 @@ test('보스 라운드 중에는 roundT 가 멈추고, 보스를 잡으면 바�
 
 test('40라운드 보스를 잡으면 won', () => {
   const st = newGame(1);
+  st.storyIdx = 13; // 스토리 패배(40라운드 시작)에 안 걸리게
   toBoss(st, 40);
   st.mobs.find(m => m.boss)!.hp = 0;
   run(st, 1);
