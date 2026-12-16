@@ -5,12 +5,12 @@ import { pathPos, slotPos } from '../core/path';
 import { clearSave, saveGame } from '../core/save';
 import { addUnit, moveUnit, newGame, unitAt } from '../core/state';
 import type { GameState, Loc, UnitInst } from '../core/types';
-import { useWisp } from '../core/economy';
 import { spawnMob, step } from '../core/world';
 import { FIELD, FIELD_COLS, FIELD_ROWS, PATH } from '../data/layout';
 import { UNITS } from '../data/units';
 import { LINE_ALARM, LINE_LIMIT } from '../data/waves';
 import { button, INK, text, unitBadge, type Button } from './draw';
+import { Panels } from './panels';
 
 const MAX_LINES = 60, MAX_RINGS = 20, MAX_FLOATS = 30;
 const BADGE = 64;
@@ -51,7 +51,6 @@ export class GameScene extends Phaser.Scene {
   create() {
     const perf = this.perf = new URLSearchParams(location.search).has('perf');
     if (perf) this.perfState();
-    else if (this.st.round === 1 && this.st.roundT === 0) while (useWisp(this.st)); // 작업 11 전 임시: 시작 위습을 바로 쓴다
 
     this.drawBoard();
     this.dyn = this.add.graphics().setDepth(5);
@@ -68,6 +67,8 @@ export class GameScene extends Phaser.Scene {
     if (perf) this.hud.fps = text(this, 20, 130, '', 22, '#7fff7f').setDepth(20);
     this.pauseBtn = button(this, 600, 34, 70, 52, '⏸', () => this.setSpeed(this.speed === 0 ? this.lastSpeed : 0), 26);
     this.speedBtn = button(this, 678, 34, 70, 52, '×1', () => this.setSpeed(this.speed === 2 ? 1 : 2), 24);
+
+    new Panels(this);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.pointerDown(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.pointerMove(p));
