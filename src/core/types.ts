@@ -42,7 +42,7 @@ export type Fx =
   | { k: 'story'; idx: number } | { k: 'creep'; tier: number }
   | { k: 'task'; id: string; ok: boolean } | { k: 'search'; w: WispKind };
 export interface GameState {
-  v: 1; seed: number; rng: Rng;
+  v: 2; seed: number; rng: Rng; // 2a 에서 모양이 바뀌어 2
   round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | 'story' | null;
   bossT: number; spawnLeft: number; spawnT: number;
   gold: number; wood: number; commonSold: number; wisps: number; // wisps = 랜덤 위습

@@ -8,7 +8,7 @@ import { UNITS } from '../data/units';
 
 export function newGame(seed: number): GameState {
   return {
-    v: 1, seed, rng: makeRng(seed),
+    v: 2, seed, rng: makeRng(seed),
     round: 1, roundT: 0, phase: 'wave', lostBy: null,
     bossT: 0, spawnLeft: MOBS_PER_ROUND, spawnT: 0,
     gold: START.gold, wood: START.wood, commonSold: 0, wisps: START.wisps,
