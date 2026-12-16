@@ -1,19 +1,32 @@
 import Phaser from 'phaser';
 import { canCraft, craft, missing, recipeFor, recipesUsing, type MissNode } from '../core/craft';
 import { buySupply, moneyGamble, unitAtk, unitGamble, upgrade, upgradeCost, useHighRoll, useWisp } from '../core/economy';
-import { sellUnit, unitAt } from '../core/state';
+import { canStand, sellUnit, unitAt } from '../core/state';
+import { chooseStory } from '../core/story';
 import type { Grade, Loc, Skill, UnitDef, UnitInst, UpgradeGroup } from '../core/types';
 import { COMMON_PER_WOOD, GRADUATE_WINS, MONEY_GAMBLE, MONEY_GAMBLE_CD, SELL_GOLD, SUPPLY, UNIT_GAMBLE, UPGRADE, type Tier } from '../data/economy';
 import { GRADE_COLOR, GRADE_NAME, GRADE_ORDER, UNITS } from '../data/units';
 import { button, INK, text, unitBadge } from './draw';
+import { CREEP, STORIES } from '../data/stories';
+import { CREEP_SLOTS, STORY_SLOTS } from '../data/layout';
 import type { GameScene } from './GameScene';
 
-type Tab = 'storage' | 'wisp' | 'gamble' | 'upgrade' | 'book' | 'info';
+type Tab = 'storage' | 'wisp' | 'gamble' | 'upgrade' | 'book' | 'story' | 'task' | 'info';
 const TOP = 805, BOTTOM = 1180; // 내용 칸
 const TIER_NAME: Record<Tier, string> = { low: '하급', mid: '중급', high: '고급' };
 const DMG_NAME = { phys: '물리', magic: '마법', blast: '폭발' } as const;
 const GROUPS: [UpgradeGroup, string][] = [['common', '흔함'], ['uncommon', '안흔함'], ['special', '특별·특수'], ['rare', '희귀'], ['random', '랜덤전용'], ['legend', '전설']];
 const BOOK_GRADES: Grade[] = ['uncommon', 'special', 'rare', 'legend'];
+const TABS: [Tab, string][] = [['storage', '보관함'], ['wisp', '위습'], ['gamble', '도박'], ['upgrade', '강화'], ['book', '조합표'], ['story', '스토리'], ['task', '과제']];
+const TAB_X = (i: number) => 52 + i * 102.67, TAB_Y = 1232, TAB_W = 98, TAB_H = 70;
+// 스토리 탭 자리
+const SLOT_X = (i: number) => 70 + i * 116, STORY_Y = TOP + 165, CREEP_Y = TOP + 320;
+
+function rewardText(rs: { k: string; n?: number; w?: string; grade?: Grade }[]): string {
+  const WN: Record<string, string> = { random: '랜덤 위습', commonPick: '흔함 선택 위습', uncommon: '안흔함 위습', special: '특별함 위습', rare: '희귀 위습', legend: '전설 위습' };
+  return rs.map(r => r.k === 'gold' ? `금 ${r.n}` : r.k === 'wood' ? `목재 ${r.n}` : r.k === 'wisp' ? `${WN[r.w!]} ${r.n}`
+    : r.k === 'highRoll' ? `고급 유닛 생성 ${r.n}` : r.k === 'units' ? `${GRADE_NAME[r.grade!]} 유닛 ${r.n}` : '고르기(금·목재 / 전설 위습)').join(', ');
+}
 
 const bump = (n: number) => (n < 24 ? n + 3 : n);
 const gradeName = (g: Grade) => GRADE_NAME[g];
@@ -39,15 +52,39 @@ export class Panels {
   private bookGrade: Grade = 'uncommon';
   private bookPick: string | null = null;
   private note = '';
+  private live!: Phaser.GameObjects.Graphics; // 스토리 탭의 체력 막대처럼 매 프레임 바뀌는 것
+  private liveText!: Phaser.GameObjects.Text[];
+  private hover: { tab: Tab; t: number } | null = null;
 
   constructor(private scene: GameScene) {
-    const tabs: [Tab, string][] = [['storage', '보관함'], ['wisp', '위습'], ['gamble', '도박'], ['upgrade', '강화'], ['book', '조합표']];
-    tabs.forEach(([t, label], i) => button(scene, 76 + i * 142, 1232, 134, 70, label, () => this.open(t), 26));
+    TABS.forEach(([t, label], i) => button(scene, TAB_X(i), TAB_Y, TAB_W, TAB_H, label, () => this.open(t), 22));
+    this.live = scene.add.graphics().setDepth(3);
+    this.liveText = [text(scene, 360, TOP + 62, '', 22).setOrigin(0.5).setDepth(4), text(scene, 445, CREEP_Y - 70, '', 22).setOrigin(0.5).setDepth(4)];
     scene.add.graphics().lineStyle(2, 0x3a3150, 1).lineBetween(0, 795, 720, 795);
     scene.onSelect = loc => { if (loc) { this.back = this.tab === 'info' ? this.back : this.tab; this.tab = 'info'; } else if (this.tab === 'info') this.tab = this.back; this.rebuild(); };
-    scene.dropTarget = (x, y) => (y > 795 && (this.tab === 'storage' || y > 1190) ? { at: 'storage', i: scene.st.storage.length } : null);
+    scene.dropTarget = (x, y) => this.dropAt(x, y);
+    scene.onDragOver = (x, y) => this.dragOver(x, y);
     scene.onTick = () => this.tick();
     this.rebuild();
+  }
+
+  // 끌어 놓을 곳: 스토리 탭의 스토리·크립 칸, 보관함 탭이면 패널 아무 데나, 아래 단추 줄은 보관함
+  private dropAt(x: number, y: number): Loc | null {
+    const st = this.scene.st;
+    if (this.tab === 'story') {
+      for (let i = 0; i < STORY_SLOTS; i++) if (Math.abs(x - SLOT_X(i)) < 56 && Math.abs(y - STORY_Y) < 48) return { at: 'story', i };
+      for (let i = 0; i < CREEP_SLOTS; i++) if (Math.abs(x - SLOT_X(i)) < 56 && Math.abs(y - CREEP_Y) < 48) return { at: 'creep', i };
+    }
+    return y > 795 && (this.tab === 'storage' || y > 1190) ? { at: 'storage', i: st.storage.length } : null;
+  }
+
+  // 끄는 중에 [스토리]·[보관함] 단추 위에 0.3초 머물면 그 탭을 연다
+  private dragOver(x: number, y: number) {
+    const i = TABS.findIndex((_, k) => Math.abs(x - TAB_X(k)) < TAB_W / 2 && Math.abs(y - TAB_Y) < TAB_H / 2);
+    const t = i >= 0 ? TABS[i][0] : null;
+    if (t !== 'story' && t !== 'storage') { this.hover = null; return; }
+    if (this.hover?.tab !== t) { this.hover = { tab: t, t: this.scene.time.now }; return; }
+    if (this.tab !== t && this.scene.time.now - this.hover.t > 300) { this.tab = t; this.rebuild(); }
   }
 
   private open(t: Tab) {
@@ -60,10 +97,17 @@ export class Panels {
   // 상태가 바뀌었을 때만, 0.25초에 한 번까지 다시 그린다
   private tick() {
     const st = this.scene.st;
-    const sig = [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, st.moneyCd > 0, Object.values(st.upgrades).join(),
-      st.field.map(u => u?.uid ?? 0).join(), st.storage.map(u => u.uid).join(), JSON.stringify(this.scene.selected)].join('|');
+    const sig = this.signature();
+    this.drawLive();
     if (sig === this.sig || this.scene.time.now - this.lastBuild < 250) return;
     this.rebuild();
+  }
+
+  private signature(): string {
+    const st = this.scene.st, ids = (a: (UnitInst | null)[]) => a.map(u => u?.uid ?? 0).join();
+    return [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, st.moneyCd > 0, Object.values(st.upgrades).join(),
+      ids(st.field), ids(st.storage), ids(st.story), ids(st.creep), st.storyIdx, st.storyChoice, st.creepTier, st.creepWait > 0,
+      JSON.stringify(st.extraWisps), JSON.stringify(st.taskDone), st.activeTask?.id, st.searchCd > 0, st.round, JSON.stringify(this.scene.selected)].join('|');
   }
 
   private add<T extends Phaser.GameObjects.GameObject>(o: T): T { this.objs.push(o); return o; }
@@ -81,14 +125,74 @@ export class Panels {
     this.objs = [];
     this.lastBuild = this.scene.time.now;
     const st = this.scene.st;
-    this.sig = [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, st.moneyCd > 0, Object.values(st.upgrades).join(),
-      st.field.map(u => u?.uid ?? 0).join(), st.storage.map(u => u.uid).join(), JSON.stringify(this.scene.selected)].join('|');
+    this.sig = this.signature();
     if (this.tab === 'info') this.info();
     else if (this.tab === 'storage') this.storage();
     else if (this.tab === 'wisp') this.wisp();
     else if (this.tab === 'gamble') this.gamble();
     else if (this.tab === 'upgrade') this.upgrades();
+    else if (this.tab === 'story') this.story();
+    else if (this.tab === 'task') this.tasks();
     else this.book();
+    this.drawLive();
+  }
+
+  // ---- 스토리·크립 ----
+  private story() {
+    const st = this.scene.st;
+    const s = STORIES[st.storyIdx];
+    if (s) {
+      this.txt(24, TOP + 22, `${st.storyIdx + 1}. ${s.name}`, 28).setOrigin(0, 0.5);
+      this.txt(696, TOP + 22, `보너스 ${s.bonusRound}R 까지`, 20, st.round <= s.bonusRound ? '#ffd76a' : '#6f6680').setOrigin(1, 0.5);
+    } else this.txt(24, TOP + 22, '모든 지역을 깼습니다', 28, '#ffd76a').setOrigin(0, 0.5);
+    if (st.storyChoice) {
+      this.btn(190, TOP + 108, 320, 54, '금 3000 + 목재 6', () => chooseStory(st, 0), true, 22);
+      this.btn(530, TOP + 108, 320, 54, '전설 위습 1', () => chooseStory(st, 1), true, 22);
+    } else if (s) this.txt(24, TOP + 100, `보상: ${rewardText(s.rewards)}`, 19, '#b8a9d9').setWordWrapWidth(670);
+    st.story.forEach((u, i) => this.slot({ at: 'story', i }, u, SLOT_X(i), STORY_Y));
+    this.add(this.scene.add.graphics()).lineStyle(1, 0x3a3150, 1).lineBetween(20, TOP + 220, 700, TOP + 220);
+    this.txt(24, CREEP_Y - 70, `크립 ${st.creepTier + 1}단계 (목재 ${CREEP.tiers[st.creepTier].wood})`, 22).setOrigin(0, 0.5);
+    st.creep.forEach((u, i) => this.slot({ at: 'creep', i }, u, SLOT_X(i), CREEP_Y));
+    this.txt(260, CREEP_Y, '날기·순간이동 유닛만 들어갑니다', 19, '#6f6680').setOrigin(0, 0.5);
+  }
+
+  // 스토리·크립 칸 하나: 빈 칸 틀 + 유닛 배지. 누르면 정보, 끌면 옮기기
+  private slot(loc: Loc, u: UnitInst | null, x: number, y: number) {
+    this.add(this.scene.add.graphics()).fillStyle(0x1d1729, 1).fillRoundedRect(x - 40, y - 40, 80, 80, 8);
+    if (!u) return;
+    this.add(unitBadge(this.scene, UNITS[u.def], 64).setPosition(x, y));
+    this.add(this.scene.add.zone(x, y, 80, 80).setInteractive())
+      .on('pointerdown', (p: Phaser.Input.Pointer) => this.scene.startDrag(loc, p.x, p.y));
+  }
+
+  // 매 프레임: 스토리·크립 체력 막대, 크립 칸 빨간 테두리(표시 없는 유닛을 끌 때)
+  private drawLive() {
+    const g = this.live.clear(), st = this.scene.st;
+    const on = this.tab === 'story';
+    for (const t of this.liveText) t.setVisible(on);
+    if (!on) return;
+    const s = STORIES[st.storyIdx];
+    if (s) {
+      g.fillStyle(0x000000, 0.5).fillRect(30, TOP + 50, 660, 24);
+      g.fillStyle(0xd9534f, 1).fillRect(30, TOP + 50, 660 * Math.max(0, st.storyHp / s.hp), 24);
+      this.liveText[0].setText(`${Math.ceil(Math.max(0, st.storyHp)).toLocaleString()} / ${s.hp.toLocaleString()}`);
+    } else this.liveText[0].setText('');
+    if (st.creepWait > 0) this.liveText[1].setText(`다음 크립 ${Math.ceil(st.creepWait)}초`);
+    else {
+      const max = st.creepHp > 0 ? Math.max(st.creepHp, CREEP.tiers[st.creepTier].hp) : 1;
+      g.fillStyle(0x000000, 0.5).fillRect(330, CREEP_Y - 82, 360, 22);
+      g.fillStyle(0x9fe08a, 1).fillRect(330, CREEP_Y - 82, 360 * Math.max(0, st.creepHp / max), 22);
+      this.liveText[1].setText('');
+    }
+    const d = this.scene.dragging();
+    if (d && !canStand(d, { at: 'creep', i: 0 })) {
+      for (let i = 0; i < CREEP_SLOTS; i++) g.lineStyle(3, 0xff5e5e, 1).strokeRoundedRect(SLOT_X(i) - 40, CREEP_Y - 40, 80, 80, 8);
+    }
+  }
+
+  // ---- 과제 (작업 9) ----
+  private tasks() {
+    this.txt(360, TOP + 150, '과제 탭은 준비 중', 24, '#6f6680').setOrigin(0.5);
   }
 
   private showGot(u: UnitInst | null) {

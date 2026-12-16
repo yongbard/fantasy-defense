@@ -9,6 +9,7 @@ import { spawnMob, step } from '../core/world';
 import { FIELD, FIELD_COLS, FIELD_ROWS, PATH } from '../data/layout';
 import { UNITS } from '../data/units';
 import { LINE_ALARM, LINE_LIMIT } from '../data/waves';
+import { CREEP, STORIES } from '../data/stories';
 import { button, INK, text, unitBadge, type Button } from './draw';
 import { Panels } from './panels';
 
@@ -39,6 +40,7 @@ export class GameScene extends Phaser.Scene {
   onSelect: (loc: Loc | null) => void = () => {};
   dropTarget: (x: number, y: number) => Loc | null = () => null;
   onTick: () => void = () => {};
+  onDragOver: (x: number, y: number) => void = () => {};
 
   constructor() { super('game'); }
 
@@ -127,6 +129,7 @@ export class GameScene extends Phaser.Scene {
       d.ghost = unitBadge(this, UNITS[unitAt(this.st, d.from)!.def], BADGE).setDepth(30).setAlpha(0.85);
     }
     d.ghost?.setPosition(p.x, p.y);
+    if (d.ghost) this.onDragOver(p.x, p.y);
   }
 
   private pointerUp(p: Phaser.Input.Pointer) {
@@ -138,6 +141,17 @@ export class GameScene extends Phaser.Scene {
     const i = this.slotAt(p.x, p.y);
     const to: Loc | null = i >= 0 ? { at: 'field', i } : this.dropTarget(p.x, p.y);
     if (to) { moveUnit(this.st, d.from, to); this.select(null); }
+  }
+
+  /** 지금 끌고 있는 유닛 (끌기가 시작된 뒤에만) */
+  dragging(): string | null {
+    return this.drag?.ghost ? unitAt(this.st, this.drag.from)?.def ?? null : null;
+  }
+
+  // 가운데에 잠깐 뜨는 알림 (스토리 격파 등)
+  toast(msg: string, color = '#ffd76a') {
+    const t = text(this, 360, 520, msg, 34, color).setOrigin(0.5).setDepth(45).setStroke('#14101c', 6);
+    this.tweens.add({ targets: t, y: 470, alpha: 0, delay: 900, duration: 300, onComplete: () => t.destroy() });
   }
 
   select(loc: Loc | null) {
@@ -176,6 +190,10 @@ export class GameScene extends Phaser.Scene {
       } else if (f.k === 'dead') {
         const t = this.floats.find(x => !x.visible);
         if (t) { t.setText(`+${f.gold}`).setPosition(f.x, f.y).setVisible(true).setAlpha(1).setData('t', 0.6); }
+      } else if (f.k === 'story') {
+        this.toast(`${STORIES[f.idx].name} 격파!`);
+      } else if (f.k === 'creep') {
+        this.toast(`크립 처치 +목재 ${CREEP.tiers[f.tier].wood}`, '#9fe08a');
       } else if ((f.k === 'round' || f.k === 'boss') && !this.perf) {
         saveGame(this.st, localStorage);
       }
