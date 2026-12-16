@@ -1,14 +1,13 @@
 import type { Reward } from '../core/types';
-import { mobSpec } from './waves';
 
 export interface StoryDef { name: string; hp: number; armor: number; mres: number; bonusRound: number; rewards: Reward[] }
 
-// 건물 체력 = 보너스 기한 라운드 몹 체력 × 배수. 10번부터는 원랜디처럼 확 커진다
-const HP_K = 18, BIG_K = 36;
+// 건물 체력 = HP_BASE × HP_GROW^번호. 10번부터는 원랜디처럼 확 커진다(× BIG)
+const HP_BASE = 3000, HP_GROW = 1.75, BIG = 1.4;
 const pickC: Reward = { k: 'wisp', w: 'commonPick', n: 1 };
 const def = (name: string, i: number, bonusRound: number, rewards: Reward[]): StoryDef => ({
   name, bonusRound, rewards,
-  hp: Math.round(mobSpec(bonusRound).hp * (i >= 9 ? BIG_K : HP_K)),
+  hp: Math.round(HP_BASE * Math.pow(HP_GROW, i) * (i >= 9 ? BIG : 1)),
   armor: Math.floor(i * 1.5), mres: i * 3,
 });
 
