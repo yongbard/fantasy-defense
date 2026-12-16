@@ -34,7 +34,7 @@ export class GameScene extends Phaser.Scene {
   private pauseBtn!: Button;
   private speedBtn!: Button;
   selected: Loc | null = null;
-  private drag: { from: Loc; x: number; y: number; ghost: Phaser.GameObjects.Container | null } | null = null;
+  private drag: { from: Loc; x: number; y: number; px: number; py: number; ghost: Phaser.GameObjects.Container | null } | null = null;
   private ended = false;
   private perf = false; // 성능 시험 판은 저장하지 않는다
   /** 패널(작업 11)이 끼어드는 자리: 선택이 바뀔 때, 칸 밖에 놓을 곳 찾기, 매 프레임 갱신 */
@@ -116,7 +116,7 @@ export class GameScene extends Phaser.Scene {
 
   startDrag(from: Loc, x: number, y: number) {
     if (this.ended || !unitAt(this.st, from)) return;
-    this.drag = { from, x, y, ghost: null };
+    this.drag = { from, x, y, px: x, py: y, ghost: null };
   }
 
   private pointerDown(p: Phaser.Input.Pointer) {
@@ -131,6 +131,7 @@ export class GameScene extends Phaser.Scene {
       d.ghost = unitBadge(this, UNITS[unitAt(this.st, d.from)!.def], BADGE).setDepth(30).setAlpha(0.85);
     }
     d.ghost?.setPosition(p.x, p.y);
+    d.px = p.x; d.py = p.y;
     if (d.ghost) this.onDragOver(p.x, p.y);
   }
 
@@ -143,6 +144,11 @@ export class GameScene extends Phaser.Scene {
     const i = this.slotAt(p.x, p.y);
     const to: Loc | null = i >= 0 ? { at: 'field', i } : this.dropTarget(p.x, p.y);
     if (to) { moveUnit(this.st, d.from, to); this.select(null); }
+  }
+
+  /** 끄는 중 손가락 위치 (끌기가 시작된 뒤에만) */
+  dragPos(): { x: number; y: number } | null {
+    return this.drag?.ghost ? { x: this.drag.px, y: this.drag.py } : null;
   }
 
   /** 지금 끌고 있는 유닛 (끌기가 시작된 뒤에만) */

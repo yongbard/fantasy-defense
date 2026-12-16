@@ -109,6 +109,9 @@ export class Panels {
     const st = this.scene.st;
     if (st.seen.length !== this.seenLen) { this.seenLen = st.seen.length; this.dex = addDex(localStorage, st.seen); }
     const sig = this.signature();
+    // 손가락을 단추 위에 멈추고 있으면 move 가 안 오므로, 탭 바꾸기 검사를 매 프레임 한다
+    const dp = this.scene.dragPos();
+    if (dp) this.dragOver(dp.x, dp.y);
     this.drawLive();
     if (sig === this.sig || this.scene.time.now - this.lastBuild < 250) return;
     this.rebuild();
