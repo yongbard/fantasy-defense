@@ -1,7 +1,7 @@
 import { pick, rand } from './rng';
 import { addUnit } from './state';
-import type { Grade, GameState, UnitDef, UnitInst, UpgradeGroup } from './types';
-import { GRADUATE_WINS, HIGH_FAIL_GOLD_PER_ROUND, MONEY_GAMBLE, MONEY_GAMBLE_CD, SUPPLY, UNIT_GAMBLE, UPGRADE, WISP_TABLE, type Tier } from '../data/economy';
+import type { ExtraWisp, Grade, GameState, UnitDef, UnitInst, UpgradeGroup, WispKind } from './types';
+import { GRADUATE_WINS, HIGH_FAIL_GOLD_PER_ROUND, MONEY_GAMBLE, MONEY_GAMBLE_CD, RARE_WISP_TABLE, SUPPLY, UNIT_GAMBLE, UPGRADE, WISP_TABLE, type Tier } from '../data/economy';
 import { UNITS } from '../data/units';
 
 const ofGrade = (g: Grade) => Object.values(UNITS).filter(u => u.grade === g);
@@ -16,6 +16,20 @@ export function useWisp(st: GameState): UnitInst | null {
   if (st.wisps <= 0) return null;
   st.wisps--;
   return rollUnit(st, WISP_TABLE);
+}
+
+// 종류 있는 위습. 흔함 선택은 pick 으로 흔함 하나를 고른다
+export function useExtraWisp(st: GameState, kind: ExtraWisp, pick?: string): UnitInst | null {
+  if (st.extraWisps[kind] <= 0) return null;
+  if (kind === 'commonPick' && (!pick || UNITS[pick]?.grade !== 'common')) return null;
+  st.extraWisps[kind]--;
+  if (kind === 'commonPick') return addUnit(st, pick!);
+  return rollUnit(st, kind === 'rare' ? RARE_WISP_TABLE : [[kind, 1]]);
+}
+
+export function giveWisp(st: GameState, kind: WispKind, n: number): void {
+  if (kind === 'random') st.wisps += n;
+  else st.extraWisps[kind] += n;
 }
 
 export function buySupply(st: GameState): UnitInst | null {

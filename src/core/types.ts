@@ -2,7 +2,9 @@ import type { Rng } from './rng';
 
 export type Grade = 'common' | 'uncommon' | 'special' | 'unique' | 'rare' | 'randomOnly' | 'legend' | 'hidden';
 // 흔함 안흔함 특별함 특수함 희귀함 랜덤전용 전설 히든
-export type Tag = 'fly' | 'blink'; // 날기·순간이동: 크립 칸에 들어갈 수 있다
+export type Tag = 'fly' | 'blink';
+export type WispKind = 'random' | 'commonPick' | 'uncommon' | 'special' | 'rare' | 'legend';
+export type ExtraWisp = Exclude<WispKind, 'random'>; // 날기·순간이동: 크립 칸에 들어갈 수 있다
 export type DmgType = 'phys' | 'magic' | 'blast'; // blast = 방어력 무시 단일 큰 한 방
 export type Effect =
   | { kind: 'damage'; mult: number; radius: number } // 공격력 × mult, radius 0 이면 대상만
@@ -37,7 +39,8 @@ export interface GameState {
   v: 1; seed: number; rng: Rng;
   round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | null;
   bossT: number; spawnLeft: number; spawnT: number;
-  gold: number; wood: number; commonSold: number; wisps: number;
+  gold: number; wood: number; commonSold: number; wisps: number; // wisps = 랜덤 위습
+  extraWisps: Record<ExtraWisp, number>;
   field: (UnitInst | null)[]; storage: UnitInst[]; story: (UnitInst | null)[]; creep: (UnitInst | null)[]; mobs: Mob[]; nextId: number;
   upgrades: Record<UpgradeGroup, number>;
   gambleWins: number; highRolls: number; midOpen: boolean;

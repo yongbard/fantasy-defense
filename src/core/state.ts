@@ -11,6 +11,7 @@ export function newGame(seed: number): GameState {
     round: 1, roundT: 0, phase: 'wave', lostBy: null,
     bossT: 0, spawnLeft: MOBS_PER_ROUND, spawnT: 0,
     gold: START.gold, wood: START.wood, commonSold: 0, wisps: START.wisps,
+    extraWisps: { commonPick: 0, uncommon: 0, special: 0, rare: 0, legend: 0 },
     field: new Array(FIELD_COLS * FIELD_ROWS).fill(null), storage: [], mobs: [], nextId: 1,
     story: new Array(STORY_SLOTS).fill(null), creep: new Array(CREEP_SLOTS).fill(null),
     upgrades: { common: 0, uncommon: 0, special: 0, rare: 0, random: 0, legend: 0 },

@@ -133,3 +133,46 @@ test('강화 묶음: hidden 은 legend, randomOnly 는 random', () => {
   expect(upgradeGroup('hidden')).toBe('legend');
   expect(upgradeGroup('randomOnly')).toBe('random');
 });
+
+test('흔함 선택 위습은 고른 흔함을 준다, 흔함이 아니면 null 이고 개수 그대로', async () => {
+  const { useExtraWisp } = await import('./economy');
+  const st = newGame(1);
+  st.extraWisps.commonPick = 1;
+  expect(useExtraWisp(st, 'commonPick', 'knight')).toBeNull();
+  expect(useExtraWisp(st, 'commonPick')).toBeNull();
+  expect(st.extraWisps.commonPick).toBe(1);
+  expect(useExtraWisp(st, 'commonPick', 'archer')!.def).toBe('archer');
+  expect(st.extraWisps.commonPick).toBe(0);
+});
+
+test('전설 위습은 전설, 개수 없으면 null', async () => {
+  const { useExtraWisp } = await import('./economy');
+  const st = newGame(2);
+  expect(useExtraWisp(st, 'legend')).toBeNull();
+  st.extraWisps.legend = 2;
+  for (let i = 0; i < 2; i++) expect(UNITS[useExtraWisp(st, 'legend')!.def].grade).toBe('legend');
+  expect(useExtraWisp(st, 'legend')).toBeNull();
+});
+
+test('랜덤 위습 20만 번 중 랜덤전용 0.3 ~ 0.7%', () => {
+  const st = newGame(6);
+  let n = 0;
+  for (let i = 0; i < 200000; i++) {
+    st.wisps = 1;
+    const u = useWisp(st)!;
+    if (UNITS[u.def].grade === 'randomOnly') n++;
+    st.field.fill(null); st.storage = [];
+  }
+  expect(n / 200000).toBeGreaterThan(0.003);
+  expect(n / 200000).toBeLessThan(0.007);
+});
+
+test('giveWisp random 은 wisps 를, 나머지는 extraWisps 를 늘린다', async () => {
+  const { giveWisp } = await import('./economy');
+  const st = newGame(1);
+  const w = st.wisps;
+  giveWisp(st, 'random', 2);
+  giveWisp(st, 'rare', 1);
+  expect(st.wisps).toBe(w + 2);
+  expect(st.extraWisps.rare).toBe(1);
+});
