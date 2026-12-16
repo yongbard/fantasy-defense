@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; background: #14101c; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* 폰 브라우저는 주소창·아래 막대가 100% 높이를 가려서, 보이는 높이(dvh)에 맞춘다 */
+#game { width: 100%; height: 100%; height: 100dvh; }
+#rotate { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; color: #eee6d8; font: 600 20px sans-serif; background: #14101c; }
+/* 가로로 긴 화면(폰을 눕힘)만 막는다. PC 창은 넓어도 FIT 로 가운데 세로 판이 뜨므로 4/3 넘게 넓을 때만 */
+@media (min-aspect-ratio: 4/3) and (max-height: 500px) { #rotate { display: flex; } }
