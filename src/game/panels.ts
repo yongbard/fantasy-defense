@@ -1,9 +1,12 @@
 import Phaser from 'phaser';
-import { canCraft, craft, missing, recipeFor, recipesUsing, type MissNode } from '../core/craft';
-import { buySupply, moneyGamble, unitAtk, unitGamble, upgrade, upgradeCost, useHighRoll, useWisp } from '../core/economy';
+import { canCraft, craft, isKnown, missing, recipeFor, recipesUsing, type MissNode } from '../core/craft';
+import { addDex, loadDex } from '../core/save';
+import { canSearch, canStartTask, search, startTask } from '../core/tasks';
+import { TASKS } from '../data/tasks';
+import { buySupply, moneyGamble, unitAtk, unitGamble, upgrade, upgradeCost, useExtraWisp, useHighRoll, useWisp } from '../core/economy';
 import { canStand, sellUnit, unitAt } from '../core/state';
 import { chooseStory } from '../core/story';
-import type { Grade, Loc, Skill, UnitDef, UnitInst, UpgradeGroup } from '../core/types';
+import type { ExtraWisp, Grade, Loc, Reward, Skill, UnitDef, UnitInst, UpgradeGroup } from '../core/types';
 import { COMMON_PER_WOOD, GRADUATE_WINS, MONEY_GAMBLE, MONEY_GAMBLE_CD, SELL_GOLD, SUPPLY, UNIT_GAMBLE, UPGRADE, type Tier } from '../data/economy';
 import { GRADE_COLOR, GRADE_NAME, GRADE_ORDER, UNITS } from '../data/units';
 import { button, INK, text, unitBadge } from './draw';
@@ -16,16 +19,17 @@ const TOP = 805, BOTTOM = 1180; // 내용 칸
 const TIER_NAME: Record<Tier, string> = { low: '하급', mid: '중급', high: '고급' };
 const DMG_NAME = { phys: '물리', magic: '마법', blast: '폭발' } as const;
 const GROUPS: [UpgradeGroup, string][] = [['common', '흔함'], ['uncommon', '안흔함'], ['special', '특별·특수'], ['rare', '희귀'], ['random', '랜덤전용'], ['legend', '전설']];
-const BOOK_GRADES: Grade[] = ['uncommon', 'special', 'rare', 'legend'];
+const BOOK_GRADES: Grade[] = ['uncommon', 'special', 'rare', 'legend', 'hidden'];
+const EXTRA: [ExtraWisp, string][] = [['commonPick', '흔함 선택 위습'], ['uncommon', '안흔함 위습'], ['special', '특별함 위습'], ['rare', '희귀 위습'], ['legend', '전설 위습']];
 const TABS: [Tab, string][] = [['storage', '보관함'], ['wisp', '위습'], ['gamble', '도박'], ['upgrade', '강화'], ['book', '조합표'], ['story', '스토리'], ['task', '과제']];
 const TAB_X = (i: number) => 52 + i * 102.67, TAB_Y = 1232, TAB_W = 98, TAB_H = 70;
 // 스토리 탭 자리
 const SLOT_X = (i: number) => 70 + i * 116, STORY_Y = TOP + 165, CREEP_Y = TOP + 320;
 
-function rewardText(rs: { k: string; n?: number; w?: string; grade?: Grade }[]): string {
+function rewardText(rs: Reward[]): string {
   const WN: Record<string, string> = { random: '랜덤 위습', commonPick: '흔함 선택 위습', uncommon: '안흔함 위습', special: '특별함 위습', rare: '희귀 위습', legend: '전설 위습' };
-  return rs.map(r => r.k === 'gold' ? `금 ${r.n}` : r.k === 'wood' ? `목재 ${r.n}` : r.k === 'wisp' ? `${WN[r.w!]} ${r.n}`
-    : r.k === 'highRoll' ? `고급 유닛 생성 ${r.n}` : r.k === 'units' ? `${GRADE_NAME[r.grade!]} 유닛 ${r.n}` : '고르기(금·목재 / 전설 위습)').join(', ');
+  return rs.map(r => r.k === 'gold' ? `금 ${r.n}` : r.k === 'wood' ? `목재 ${r.n}` : r.k === 'wisp' ? `${WN[r.w]} ${r.n}`
+    : r.k === 'highRoll' ? `고급 유닛 생성 ${r.n}` : r.k === 'units' ? `${GRADE_NAME[r.grade]} 유닛 ${r.n}` : '고르기(금·목재 / 전설 위습)').join(', ');
 }
 
 const bump = (n: number) => (n < 24 ? n + 3 : n);
@@ -55,6 +59,9 @@ export class Panels {
   private live!: Phaser.GameObjects.Graphics; // 스토리 탭의 체력 막대처럼 매 프레임 바뀌는 것
   private liveText!: Phaser.GameObjects.Text[];
   private hover: { tab: Tab; t: number } | null = null;
+  private dex = loadDex(localStorage); // 판 밖 도감 (찾은 히든)
+  private seenLen = -1;
+  private picking = false; // 흔함 선택 위습 고르는 중
 
   constructor(private scene: GameScene) {
     TABS.forEach(([t, label], i) => button(scene, TAB_X(i), TAB_Y, TAB_W, TAB_H, label, () => this.open(t), 22));
@@ -87,8 +94,11 @@ export class Panels {
     if (this.tab !== t && this.scene.time.now - this.hover.t > 300) { this.tab = t; this.rebuild(); }
   }
 
+  private nameOf(def: string): string { return isKnown(def, this.dex) ? UNITS[def].name : '???'; }
+
   private open(t: Tab) {
     this.tab = t;
+    this.picking = false;
     this.note = '';
     if (this.scene.selected) { this.scene.selected = null; }
     this.rebuild();
@@ -97,6 +107,7 @@ export class Panels {
   // 상태가 바뀌었을 때만, 0.25초에 한 번까지 다시 그린다
   private tick() {
     const st = this.scene.st;
+    if (st.seen.length !== this.seenLen) { this.seenLen = st.seen.length; this.dex = addDex(localStorage, st.seen); }
     const sig = this.signature();
     this.drawLive();
     if (sig === this.sig || this.scene.time.now - this.lastBuild < 250) return;
@@ -107,7 +118,8 @@ export class Panels {
     const st = this.scene.st, ids = (a: (UnitInst | null)[]) => a.map(u => u?.uid ?? 0).join();
     return [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, st.moneyCd > 0, Object.values(st.upgrades).join(),
       ids(st.field), ids(st.storage), ids(st.story), ids(st.creep), st.storyIdx, st.storyChoice, st.creepTier, st.creepWait > 0,
-      JSON.stringify(st.extraWisps), JSON.stringify(st.taskDone), st.activeTask?.id, st.searchCd > 0, st.round, JSON.stringify(this.scene.selected)].join('|');
+      JSON.stringify(st.extraWisps), JSON.stringify(st.taskDone), st.activeTask?.id, st.searchCd > 0, st.round, JSON.stringify(this.scene.selected),
+      this.dex.size, this.picking, this.tab === 'task' ? `${Math.ceil(st.searchCd)}/${Math.ceil(st.activeTask?.t ?? 0)}` : ''].join('|');
   }
 
   private add<T extends Phaser.GameObjects.GameObject>(o: T): T { this.objs.push(o); return o; }
@@ -192,7 +204,22 @@ export class Panels {
 
   // ---- 과제 (작업 9) ----
   private tasks() {
-    this.txt(360, TOP + 150, '과제 탭은 준비 중', 24, '#6f6680').setOrigin(0.5);
+    const st = this.scene.st;
+    const label = canSearch(st) ? '탐색' : !st.midOpen ? '탐색 (10라운드 보스 뒤)' : `탐색 (${Math.ceil(st.searchCd)}초)`;
+    this.btn(170, TOP + 32, 300, 54, label, () => { const w = search(st); if (w) this.scene.toast(`탐색: ${w === 'random' ? '랜덤' : '안흔함'} 위습`, '#9fe08a'); }, canSearch(st), 22);
+    const a = st.activeTask;
+    if (a) this.txt(696, TOP + 32, `진행 중: ${TASKS.find(t => t.id === a.id)!.name} ${Math.ceil(a.t)}초`, 20, '#ffd76a').setOrigin(1, 0.5);
+    TASKS.forEach((t, i) => {
+      const y = TOP + 92 + i * 32 + (t.kind === 'bounty' ? 10 : 0);
+      this.txt(20, y, `${t.kind === 'bounty' ? '현상금' : '퇴치'} ${t.name}`, 19).setOrigin(0, 0.5);
+      this.txt(250, y, `~${t.last}R`, 17, '#9a8fb3').setOrigin(0, 0.5);
+      this.txt(318, y, rewardText(t.rewards), 15, '#b8a9d9').setOrigin(0, 0.5);
+      const done = st.taskDone[t.id];
+      if (done) this.txt(690, y, done === 'done' ? '완료' : '실패', 19, done === 'done' ? '#9fe08a' : '#ff6b6b').setOrigin(1, 0.5);
+      else if (st.round < t.open) this.txt(690, y, `${t.open}R부터`, 17, '#6f6680').setOrigin(1, 0.5);
+      else if (st.round > t.last) this.txt(690, y, '마감', 17, '#6f6680').setOrigin(1, 0.5);
+      else this.btn(645, y, 96, 28, '시작', () => startTask(st, t.id), canStartTask(st, t.id), 17);
+    });
   }
 
   private showGot(u: UnitInst | null) {
@@ -211,14 +238,14 @@ export class Panels {
     const d = UNITS[u.def];
     this.add(unitBadge(this.scene, d, 70).setPosition(55, TOP + 45));
     this.txt(105, TOP + 22, d.name, 30);
-    this.txt(105, TOP + 58, `${gradeName(d.grade)} · ${DMG_NAME[d.dmg]} · 공격 ${Math.round(unitAtk(st, d))} / ${d.interval}초 · 사거리 ${d.range}`, 20, '#b8a9d9');
+    this.txt(105, TOP + 58, `${gradeName(d.grade)} · ${DMG_NAME[d.dmg]} · 공격 ${Math.round(unitAtk(st, d))} / ${d.interval}초 · 사거리 ${d.range}`, 20, '#b8a9d9').setWordWrapWidth(420);
     const lines: string[] = [];
     const aura = [d.armorAura && `방깎 ${d.armorAura}`, d.slowAura && `이감 ${d.slowAura}`, d.atkAura && `공격력 +${d.atkAura}%`, d.aspdAura && `공속 +${d.aspdAura}%`].filter(Boolean);
     if (aura.length) lines.push(`오라: ${aura.join(', ')}`);
     if (d.splash) lines.push(`범위 공격 ${d.splash}`);
     for (const s of d.skills) lines.push(skillText(s));
-    lines.forEach((l, i) => this.txt(24, TOP + 100 + i * 30, l, 22));
-    let y = TOP + 110 + lines.length * 30;
+    lines.forEach((l, i) => this.txt(24, TOP + 118 + i * 30, l, 22)); // 둘째 줄이 두 줄로 꺾여도 안 겹치게
+    let y = TOP + 128 + lines.length * 30;
 
     const sell = d.grade === 'common' ? `목재 1/${COMMON_PER_WOOD}` : `금 ${SELL_GOLD[d.grade]}`;
     this.btn(620, TOP + 40, 170, 60, `팔기 (${sell})`, () => { sellUnit(st, loc!); this.scene.select(null); }, true, 20);
@@ -229,13 +256,14 @@ export class Panels {
       this.txt(24, y, '지금 만들 수 있음', 22, '#ffd76a');
       y += 34;
       ready.slice(0, 6).forEach((r, i) => {
-        this.btn(24 + 113 + (i % 3) * 230, y + 30 + Math.floor(i / 3) * 68, 220, 60, `${UNITS[r.out].name}${r.wood ? ` (목재 ${r.wood})` : ''}`,
+        const label = isKnown(r.out, this.dex) ? `${UNITS[r.out].name}${r.wood ? ` (목재 ${r.wood})` : ''}` : '??? (새 조합)';
+        this.btn(24 + 113 + (i % 3) * 230, y + 30 + Math.floor(i / 3) * 68, 220, 60, label,
           () => { this.showGot(craft(st, r.out)); this.scene.select(null); }, true, 20);
       });
       y += 30 + Math.ceil(Math.min(6, ready.length) / 3) * 68;
     }
     if (makes.length && y < BOTTOM - 30) {
-      this.txt(24, y, `재료로 쓰이는 곳: ${makes.map(r => UNITS[r.out].name).join(', ')}`, 20, '#9a8fb3').setWordWrapWidth(670);
+      this.txt(24, y, `재료로 쓰이는 곳: ${makes.map(r => this.nameOf(r.out)).join(', ')}`, 20, '#9a8fb3').setWordWrapWidth(670);
     }
   }
 
@@ -262,10 +290,25 @@ export class Panels {
   // ---- 위습 ----
   private wisp() {
     const st = this.scene.st;
-    this.btn(360, TOP + 110, 420, 120, `위습 넣기 (${st.wisps})`, () => this.showGot(useWisp(st)), st.wisps > 0, 34);
-    this.txt(360, TOP + 215, '랜덤 위습: 흔함 70% · 안흔함 25% · 특별함 5%', 20, '#9a8fb3').setOrigin(0.5);
-    this.txt(360, TOP + 250, '라운드마다 1개씩 들어옵니다', 20, '#9a8fb3').setOrigin(0.5);
-    if (this.note) this.txt(360, TOP + 310, `얻음: ${this.note}`, 26, '#ffd76a').setOrigin(0.5);
+    if (this.picking) {
+      this.txt(24, TOP + 20, `흔함 선택 위습: 하나를 고르세요 (${st.extraWisps.commonPick})`, 22, '#ffd76a').setOrigin(0, 0.5);
+      Object.values(UNITS).filter(u => u.grade === 'common').forEach((u, k) => {
+        this.btn(124 + (k % 3) * 236, TOP + 80 + Math.floor(k / 3) * 64, 222, 54, u.name, () => {
+          this.showGot(useExtraWisp(st, 'commonPick', u.id));
+          if (st.extraWisps.commonPick <= 0) this.picking = false;
+        }, true, 22);
+      });
+      this.btn(620, TOP + 20, 140, 44, '닫기', () => { this.picking = false; }, true, 20);
+      return;
+    }
+    this.btn(360, TOP + 60, 420, 90, `랜덤 위습 넣기 (${st.wisps})`, () => this.showGot(useWisp(st)), st.wisps > 0, 30);
+    this.txt(360, TOP + 125, '흔함 70% · 안흔함 25% · 특별함 5% · 랜덤전용 0.5% · 라운드마다 1개', 17, '#9a8fb3').setOrigin(0.5);
+    EXTRA.forEach(([k, name], i) => {
+      const y = TOP + 175 + i * 42, n = st.extraWisps[k];
+      this.txt(40, y, `${name}  ${n}`, 22, n > 0 ? INK : '#6f6680').setOrigin(0, 0.5);
+      this.btn(600, y, 160, 38, '넣기', () => { if (k === 'commonPick') this.picking = true; else this.showGot(useExtraWisp(st, k)); }, n > 0, 20);
+    });
+    if (this.note) this.txt(360, TOP + 375, `얻음: ${this.note}`, 22, '#ffd76a').setOrigin(0.5);
   }
 
   // ---- 도박 ----
@@ -311,19 +354,23 @@ export class Panels {
   // ---- 조합표 ----
   private book() {
     const st = this.scene.st;
-    BOOK_GRADES.forEach((g, i) => this.btn(94 + i * 176, TOP + 28, 166, 50, gradeName(g), () => { this.bookGrade = g; this.bookPick = null; }, true, 22)
+    BOOK_GRADES.forEach((g, i) => this.btn(76 + i * 142, TOP + 28, 134, 50, gradeName(g), () => { this.bookGrade = g; this.bookPick = null; }, true, 22)
       .t.setColor(g === this.bookGrade ? '#ffd76a' : INK));
     if (!this.bookPick) {
       const list = Object.values(UNITS).filter(u => u.grade === this.bookGrade);
       list.forEach((u, k) => {
         const x = 124 + (k % 3) * 236, y = TOP + 92 + Math.floor(k / 3) * 54;
-        this.btn(x, y, 226, 48, `${u.name}${canCraft(st, u.id) ? ' ✓' : ''}`, () => { this.bookPick = u.id; }, true, 20);
+        this.btn(x, y, 226, 48, `${this.nameOf(u.id)}${canCraft(st, u.id) ? ' ✓' : ''}`, () => { this.bookPick = u.id; }, true, 20);
       });
       return;
     }
     const target = UNITS[this.bookPick];
     const r = recipeFor(target.id)!;
     this.btn(76, TOP + 92, 120, 48, '◀ 목록', () => { this.bookPick = null; }, true, 20);
+    if (!isKnown(target.id, this.dex)) {
+      this.txt(150, TOP + 92, '??? 아직 찾지 못한 조합', 26, '#6f6680').setOrigin(0, 0.5);
+      return;
+    }
     this.txt(150, TOP + 92, `${target.name}${r.wood ? `  (목재 ${r.wood})` : ''}`, 26, '#ffd76a').setOrigin(0, 0.5);
     this.btn(610, TOP + 92, 180, 52, '조합', () => { this.showGot(craft(st, target.id)); }, canCraft(st, target.id), 24);
     const rows: [number, MissNode][] = [];
@@ -331,7 +378,7 @@ export class Panels {
     for (const c of missing(st, target.id).children) walk(c, 0);
     rows.slice(0, 9).forEach(([depth, n], i) => {
       const d: UnitDef = UNITS[n.def];
-      this.txt(40 + depth * 36, TOP + 140 + i * 26, `${n.have ? '●' : '○'} ${d.name} (${gradeName(d.grade)})`, 20, n.have ? INK : '#6f6680');
+      this.txt(40 + depth * 36, TOP + 140 + i * 26, `${n.have ? '●' : '○'} ${this.nameOf(d.id)} (${gradeName(d.grade)})`, 20, n.have ? INK : '#6f6680');
     });
     if (rows.length > 9) this.txt(40, TOP + 140 + 9 * 26, `… 외 ${rows.length - 9}`, 18, '#6f6680');
   }

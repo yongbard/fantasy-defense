@@ -8,7 +8,8 @@ import type { GameState, Loc, UnitInst } from '../core/types';
 import { spawnMob, step } from '../core/world';
 import { FIELD, FIELD_COLS, FIELD_ROWS, PATH } from '../data/layout';
 import { UNITS } from '../data/units';
-import { LINE_ALARM, LINE_LIMIT } from '../data/waves';
+import { LINE_ALARM, LINE_LIMIT, ROUND_SEC } from '../data/waves';
+import { TASKS } from '../data/tasks';
 import { CREEP, STORIES } from '../data/stories';
 import { button, INK, text, unitBadge, type Button } from './draw';
 import { Panels } from './panels';
@@ -29,7 +30,7 @@ export class GameScene extends Phaser.Scene {
   private lines: Line[] = [];
   private rings: Ring[] = [];
   private floats: Phaser.GameObjects.Text[] = [];
-  private hud!: { round: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; mobs: Phaser.GameObjects.Text; res: Phaser.GameObjects.Text; aura: Phaser.GameObjects.Text; fps?: Phaser.GameObjects.Text };
+  private hud!: { round: Phaser.GameObjects.Text; time: Phaser.GameObjects.Text; mobs: Phaser.GameObjects.Text; task: Phaser.GameObjects.Text; res: Phaser.GameObjects.Text; aura: Phaser.GameObjects.Text; fps?: Phaser.GameObjects.Text };
   private pauseBtn!: Button;
   private speedBtn!: Button;
   selected: Loc | null = null;
@@ -46,7 +47,7 @@ export class GameScene extends Phaser.Scene {
 
   init(data: { state?: GameState }) {
     this.st = data.state ?? newGame(Date.now() % 1e9);
-    this.speed = 1; this.acc = 0; this.ended = false; this.selected = null; this.drag = null;
+    this.speed = 1; this.lastSpeed = 1; this.acc = 0; this.ended = false; this.selected = null; this.drag = null;
     this.badges = []; this.badgeSig = ''; this.lines = []; this.rings = []; this.floats = [];
   }
 
@@ -63,6 +64,7 @@ export class GameScene extends Phaser.Scene {
       round: text(this, 20, 34, '', 32).setOrigin(0, 0.5),
       time: text(this, 150, 34, '', 30).setOrigin(0, 0.5),
       mobs: text(this, 260, 34, '', 30).setOrigin(0, 0.5),
+      task: text(this, 430, 34, '', 24, '#ffd76a').setOrigin(0, 0.5),
       res: text(this, 20, 88, '', 26).setOrigin(0, 0.5),
       aura: text(this, 700, 88, '', 22, '#b8a9d9').setOrigin(1, 0.5),
     };
@@ -192,6 +194,9 @@ export class GameScene extends Phaser.Scene {
         if (t) { t.setText(`+${f.gold}`).setPosition(f.x, f.y).setVisible(true).setAlpha(1).setData('t', 0.6); }
       } else if (f.k === 'story') {
         this.toast(`${STORIES[f.idx].name} 격파!`);
+      } else if (f.k === 'task') {
+        const name = TASKS.find(t => t.id === f.id)!.name;
+        this.toast(f.ok ? `${name} 처치!` : `${name} 놓침`, f.ok ? '#ffd76a' : '#ff6b6b');
       } else if (f.k === 'creep') {
         this.toast(`크립 처치 +목재 ${CREEP.tiers[f.tier].wood}`, '#9fe08a');
       } else if ((f.k === 'round' || f.k === 'boss') && !this.perf) {
@@ -227,7 +232,12 @@ export class GameScene extends Phaser.Scene {
     }
     for (const m of this.st.mobs) {
       const p = pathPos(m.s);
-      if (m.boss) {
+      if (m.task) {
+        g.fillStyle(0x8a6d1f, 1).fillCircle(p.x, p.y, 22);
+        g.lineStyle(4, 0xffd76a, 1).strokeCircle(p.x, p.y, 22);
+        g.fillStyle(0x000000, 0.6).fillRect(p.x - 36, p.y - 38, 72, 7);
+        g.fillStyle(0xffd76a, 1).fillRect(p.x - 36, p.y - 38, 72 * Math.max(0, m.hp / m.maxHp), 7);
+      } else if (m.boss) {
         g.fillStyle(0xc0392b, 1).fillCircle(p.x, p.y, 26);
         g.fillStyle(0x000000, 0.6).fillRect(p.x - 40, p.y - 42, 80, 8);
         g.fillStyle(0xff5e5e, 1).fillRect(p.x - 40, p.y - 42, 80 * Math.max(0, m.hp / m.maxHp), 8);
@@ -252,7 +262,8 @@ export class GameScene extends Phaser.Scene {
     const st = this.st, h = this.hud;
     h.round.setText(`R${st.round}`);
     if (st.phase === 'boss') h.time.setText(`보스 ${Math.ceil(st.bossT)}`).setColor('#ff6b6b');
-    else h.time.setText(`${Math.max(0, Math.ceil(30 - st.roundT))}초`).setColor(INK);
+    else h.time.setText(`${Math.max(0, Math.ceil(ROUND_SEC - st.roundT))}초`).setColor(INK);
+    h.task.setText(st.activeTask ? `과제 ${Math.ceil(st.activeTask.t)}` : '');
     const n = st.mobs.filter(m => !m.boss).length;
     const alarm = n >= LINE_ALARM;
     h.mobs.setText(`몹 ${n}/${LINE_LIMIT}`).setColor(alarm ? '#ff5e5e' : INK).setAlpha(alarm && Math.floor(this.time.now / 250) % 2 ? 0.4 : 1);
@@ -266,7 +277,7 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     clearSave(localStorage);
     const st = this.st;
-    const msg = st.phase === 'won' ? '승리!' : st.lostBy === 'line' ? '라인이 무너졌습니다' : '보스를 잡지 못했습니다';
+    const msg = st.phase === 'won' ? '승리!' : st.lostBy === 'line' ? '라인이 무너졌습니다' : st.lostBy === 'story' ? '스토리를 막지 못했습니다' : '보스를 잡지 못했습니다';
     this.add.zone(360, 640, 720, 1280).setInteractive().setDepth(50); // 뒤의 패널·칸을 못 누르게 막는다
     const g = this.add.graphics().setDepth(50);
     g.fillStyle(0x000000, 0.7).fillRect(0, 0, 720, 1280);
