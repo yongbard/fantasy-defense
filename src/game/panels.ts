@@ -3,7 +3,7 @@ import { canCraft, craft, missing, recipeFor, recipesUsing, type MissNode } from
 import { buySupply, moneyGamble, unitAtk, unitGamble, upgrade, upgradeCost, useHighRoll, useWisp } from '../core/economy';
 import { sellUnit, unitAt } from '../core/state';
 import type { Grade, Loc, Skill, UnitDef, UnitInst, UpgradeGroup } from '../core/types';
-import { COMMON_PER_WOOD, GRADUATE_WINS, MONEY_GAMBLE, SELL_GOLD, SUPPLY, UNIT_GAMBLE, UPGRADE, type Tier } from '../data/economy';
+import { COMMON_PER_WOOD, GRADUATE_WINS, MONEY_GAMBLE, MONEY_GAMBLE_CD, SELL_GOLD, SUPPLY, UNIT_GAMBLE, UPGRADE, type Tier } from '../data/economy';
 import { GRADE_COLOR, GRADE_NAME, GRADE_ORDER, UNITS } from '../data/units';
 import { button, INK, text, unitBadge } from './draw';
 import type { GameScene } from './GameScene';
@@ -60,7 +60,7 @@ export class Panels {
   // 상태가 바뀌었을 때만, 0.25초에 한 번까지 다시 그린다
   private tick() {
     const st = this.scene.st;
-    const sig = [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, Object.values(st.upgrades).join(),
+    const sig = [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, st.moneyCd > 0, Object.values(st.upgrades).join(),
       st.field.map(u => u?.uid ?? 0).join(), st.storage.map(u => u.uid).join(), JSON.stringify(this.scene.selected)].join('|');
     if (sig === this.sig || this.scene.time.now - this.lastBuild < 250) return;
     this.rebuild();
@@ -81,7 +81,7 @@ export class Panels {
     this.objs = [];
     this.lastBuild = this.scene.time.now;
     const st = this.scene.st;
-    this.sig = [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, Object.values(st.upgrades).join(),
+    this.sig = [this.tab, Math.floor(st.gold), st.wood, st.wisps, st.highRolls, st.midOpen, st.gambleWins, st.moneyCd > 0, Object.values(st.upgrades).join(),
       st.field.map(u => u?.uid ?? 0).join(), st.storage.map(u => u.uid).join(), JSON.stringify(this.scene.selected)].join('|');
     if (this.tab === 'info') this.info();
     else if (this.tab === 'storage') this.storage();
@@ -168,13 +168,13 @@ export class Panels {
   private gamble() {
     const st = this.scene.st;
     const tiers: Tier[] = ['low', 'mid', 'high'];
-    this.txt(24, TOP + 4, `돈 도박 (졸업 ${Math.min(st.gambleWins, GRADUATE_WINS)}/${GRADUATE_WINS} → 고급 유닛 생성)`, 20, '#b8a9d9');
+    this.txt(24, TOP + 4, `돈 도박 ${MONEY_GAMBLE_CD}초에 한 번 (졸업 ${Math.min(st.gambleWins, GRADUATE_WINS)}/${GRADUATE_WINS} → 고급 유닛 생성)`, 20, '#b8a9d9');
     tiers.forEach((t, i) => {
       const g = MONEY_GAMBLE[t];
       this.btn(124 + i * 236, TOP + 72, 222, 74, `${TIER_NAME[t]} ${g.cost}금\n${Math.round(g.p * 100)}% → ${g.pay}`, () => {
         const r = moneyGamble(st, t);
         this.note = r ? (r.win ? `돈 도박 성공 +${r.got}` : '돈 도박 실패') : '';
-      }, st.gold >= g.cost, 20);
+      }, st.gold >= g.cost && !(st.moneyCd > 0), 20);
     });
     this.txt(24, TOP + 122, '유닛 도박 (목재)', 20, '#b8a9d9');
     tiers.forEach((t, i) => {

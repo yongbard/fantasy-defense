@@ -1,7 +1,7 @@
 import { pick, rand } from './rng';
 import { addUnit } from './state';
 import type { Grade, GameState, UnitDef, UnitInst, UpgradeGroup } from './types';
-import { GRADUATE_WINS, HIGH_FAIL_GOLD_PER_ROUND, MONEY_GAMBLE, SUPPLY, UNIT_GAMBLE, UPGRADE, WISP_TABLE, type Tier } from '../data/economy';
+import { GRADUATE_WINS, HIGH_FAIL_GOLD_PER_ROUND, MONEY_GAMBLE, MONEY_GAMBLE_CD, SUPPLY, UNIT_GAMBLE, UPGRADE, WISP_TABLE, type Tier } from '../data/economy';
 import { UNITS } from '../data/units';
 
 const ofGrade = (g: Grade) => Object.values(UNITS).filter(u => u.grade === g);
@@ -26,8 +26,9 @@ export function buySupply(st: GameState): UnitInst | null {
 
 export function moneyGamble(st: GameState, tier: Tier): { win: boolean; got: number } | null {
   const g = MONEY_GAMBLE[tier];
-  if (st.gold < g.cost) return null;
+  if (st.gold < g.cost || st.moneyCd > 0) return null;
   st.gold -= g.cost;
+  st.moneyCd = MONEY_GAMBLE_CD;
   if (rand(st.rng) >= g.p) return { win: false, got: 0 };
   st.gold += g.pay;
   st.gambleWins++;

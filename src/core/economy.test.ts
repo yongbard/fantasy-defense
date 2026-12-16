@@ -78,11 +78,12 @@ test('돈 도박: 돈 모자라면 null, 10 번째 성공에 highRolls 1, 11 번
   st.gold = 1e9;
   let wins = 0;
   while (wins < GRADUATE_WINS) {
+    st.moneyCd = 0; // 쿨타임은 아래 시험에서 따로 본다
     const r = moneyGamble(st, 'low')!;
     if (r.win) wins++;
     expect(st.highRolls).toBe(wins >= GRADUATE_WINS ? 1 : 0);
   }
-  while (!moneyGamble(st, 'low')!.win);
+  while ((st.moneyCd = 0, !moneyGamble(st, 'low')!.win));
   expect(st.highRolls).toBe(1);
   const u = useHighRoll(st)!;
   expect(['rare', 'unique']).toContain(UNITS[u.def].grade);
@@ -95,6 +96,7 @@ test('돈 도박 이기면 pay 를 받는다', () => {
   st.gold = 1000;
   for (let i = 0; i < 20; i++) {
     const before = st.gold;
+    st.moneyCd = 0;
     const r = moneyGamble(st, 'mid')!;
     expect(st.gold).toBe(before - 100 + (r.win ? r.got : 0));
   }
@@ -112,4 +114,17 @@ test('강화하면 비용이 빠지고 unitAtk 가 오른다, 특수함은 speci
   expect(st.gold).toBe(0);
   expect(unitAtk(st, UNITS.wanderer)).toBeGreaterThan(before);
   expect(upgradeCost('special', 1)).toBeGreaterThan(cost);
+});
+
+test('돈 도박은 판 시간 쿨타임이 있다: 바로 다시 못 하고, 틱이 지나면 된다', async () => {
+  const { step } = await import('./world');
+  const { MONEY_GAMBLE_CD } = await import('../data/economy');
+  const st = newGame(4);
+  st.gold = 1000;
+  expect(moneyGamble(st, 'low')).not.toBeNull();
+  const g = st.gold;
+  expect(moneyGamble(st, 'high')).toBeNull();
+  expect(st.gold).toBe(g);
+  for (let i = 0; i < Math.round(MONEY_GAMBLE_CD / 0.05); i++) step(st);
+  expect(moneyGamble(st, 'low')).not.toBeNull();
 });

@@ -10,5 +10,5 @@ export function mobSpec(r: number) {
 }
 
 export function bossSpec(r: number) {
-  return { hp: mobSpec(r).hp * 2.5, armor: Math.floor(r / 3), mres: Math.min(50, r), speed: 60, gold: 20 * r, wood: 5, stunResist: 0.5 };
+  return { hp: mobSpec(r).hp * 2.2, armor: Math.floor(r / 3), mres: Math.min(50, r), speed: 60, gold: 20 * r, wood: 5, stunResist: 0.5 };
 }

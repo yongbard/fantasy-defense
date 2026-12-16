@@ -39,6 +39,7 @@ export interface GameState {
   field: (UnitInst | null)[]; storage: UnitInst[]; mobs: Mob[]; nextId: number;
   upgrades: Record<UpgradeGroup, number>;
   gambleWins: number; highRolls: number; midOpen: boolean;
+  moneyCd: number; // 돈 도박 쿨타임(판 시간 초)
   seen: string[]; // 만든 적 있는 유닛 id (도감)
   fx: Fx[]; // 그리기용, 저장 안 함, 장면이 매 프레임 비움
 }

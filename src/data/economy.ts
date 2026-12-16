@@ -13,6 +13,7 @@ export const MONEY_GAMBLE: Record<Tier, { cost: number; p: number; pay: number }
   high: { cost: 500, p: 0.4, pay: 1400 },
 };
 export const GRADUATE_WINS = 10; // 돈 도박 누적 성공 → 고급 유닛 생성 1회
+export const MONEY_GAMBLE_CD = 2; // 돈 도박은 판 시간 2초에 한 번 (원랜디의 "카운트"), 일시정지 중엔 안 찬다
 export const UNIT_GAMBLE: Record<Tier, { wood: number; table: [Grade, number][]; p: number }> = {
   low: { wood: 1, table: [['common', 70], ['uncommon', 30]], p: 1 },
   mid: { wood: 2, table: [['special', 80], ['rare', 20]], p: 1 }, // 10라운드 보스 뒤

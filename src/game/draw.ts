@@ -30,7 +30,12 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
     t.setColor(enabled ? INK : '#6f6680');
   };
   paint();
-  const zone = scene.add.zone(x, y, w, h).setInteractive().on('pointerup', () => { if (enabled) onTap(); });
+  // 이 단추 위에서 누르기가 시작됐을 때만 반응한다 (유닛을 끌어다 단추 위에 놓아도 눌리지 않게)
+  let armed = false;
+  const zone = scene.add.zone(x, y, w, h).setInteractive()
+    .on('pointerdown', () => { armed = true; })
+    .on('pointerout', () => { armed = false; })
+    .on('pointerup', () => { if (enabled && armed) onTap(); armed = false; });
   return {
     g, t, zone,
     set(label?: string, on = true) { if (label !== undefined) t.setText(label); enabled = on; paint(); },

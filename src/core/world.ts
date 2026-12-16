@@ -107,6 +107,8 @@ export function step(st: GameState): void {
     if (st.bossT <= 1e-9) { st.phase = 'lost'; st.lostBy = 'boss'; return; }
   }
 
+  if (st.moneyCd > 0) st.moneyCd = Math.max(0, st.moneyCd - TICK);
+
   const a = auras(st.field.filter((u): u is UnitInst => u !== null).map(u => UNITS[u.def]));
   for (const m of st.mobs) {
     m.shred = m.shred.filter(x => (x.t -= TICK) > 0);

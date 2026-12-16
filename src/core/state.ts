@@ -13,7 +13,7 @@ export function newGame(seed: number): GameState {
     gold: START.gold, wood: START.wood, commonSold: 0, wisps: START.wisps,
     field: new Array(FIELD_COLS * FIELD_ROWS).fill(null), storage: [], mobs: [], nextId: 1,
     upgrades: { common: 0, uncommon: 0, special: 0, rare: 0, legend: 0 },
-    gambleWins: 0, highRolls: 0, midOpen: false,
+    gambleWins: 0, highRolls: 0, midOpen: false, moneyCd: 0,
     seen: [], fx: [],
   };
 }
