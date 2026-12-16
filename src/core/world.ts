@@ -3,6 +3,7 @@ import { unitAtk } from './economy';
 import { pathPos, slotPos } from './path';
 import { rand } from './rng';
 import { storyTick } from './story';
+import { taskKilled, taskTick } from './tasks';
 import type { Effect, GameState, Mob, UnitDef, UnitInst } from './types';
 import { UNITS } from '../data/units';
 import {
@@ -32,7 +33,8 @@ const lineCount = (st: GameState) => st.mobs.reduce((n, m) => n + (m.boss ? 0 : 
 
 function startRound(st: GameState, r: number) {
   st.round = r;
-  st.wisps++;
+  if (st.noWispRounds > 0) st.noWispRounds--; // 퇴치 과제 실패 벌칙
+  else st.wisps++;
   if (r === STORY_LOSS.round && st.storyIdx < STORY_LOSS.need) { st.phase = 'lost'; st.lostBy = 'story'; return; }
   if (isBossRound(r)) {
     st.phase = 'boss';
@@ -77,7 +79,8 @@ function attack(st: GameState, u: UnitInst, slot: number, a: Auras) {
   const p = slotPos(slot);
   const inRange = near(st, p.x, p.y, def.range).filter(m => m.hp > 0);
   if (inRange.length === 0) { u.cd = 0; return; }
-  const target = inRange.find(m => m.boss) ?? inRange.reduce((b, m) => (m.s > b.s ? m : b));
+  // 라운드 보스 → 과제 보스 → 길에서 가장 앞선 몹
+  const target = inRange.find(m => m.boss && !m.task) ?? inRange.find(m => m.task) ?? inRange.reduce((b, m) => (m.s > b.s ? m : b));
   const atk = unitAtk(st, def) * (1 + a.atkPct / 100);
   const tp = pathPos(target.s);
   for (const m of def.splash > 0 ? near(st, tp.x, tp.y, def.splash) : [target]) damage(st, m, atk, def, a);
@@ -111,6 +114,8 @@ export function step(st: GameState): void {
   }
 
   if (st.moneyCd > 0) st.moneyCd = Math.max(0, st.moneyCd - TICK);
+  if (st.searchCd > 0) st.searchCd = Math.max(0, st.searchCd - TICK);
+  taskTick(st);
 
   const a = auras(st.field.filter((u): u is UnitInst => u !== null).map(u => UNITS[u.def]));
   for (const m of st.mobs) {
@@ -129,7 +134,8 @@ export function step(st: GameState): void {
     st.wood += m.wood;
     const p = pathPos(m.s);
     st.fx.push({ k: 'dead', x: p.x, y: p.y, gold: m.gold });
-    if (m.boss) bossDied = true;
+    if (m.task) taskKilled(st, m);
+    else if (m.boss) bossDied = true;
     return false;
   });
 

@@ -15,6 +15,7 @@ export function newGame(seed: number): GameState {
     extraWisps: { commonPick: 0, uncommon: 0, special: 0, rare: 0, legend: 0 },
     storyIdx: 0, storyHp: STORIES[0].hp, storyChoice: false,
     creepTier: 0, creepKills: 0, creepHp: CREEP.tiers[0].hp, creepWait: 0,
+    taskDone: {}, activeTask: null, noWispRounds: 0, searchCd: 0,
     field: new Array(FIELD_COLS * FIELD_ROWS).fill(null), storage: [], mobs: [], nextId: 1,
     story: new Array(STORY_SLOTS).fill(null), creep: new Array(CREEP_SLOTS).fill(null),
     upgrades: { common: 0, uncommon: 0, special: 0, rare: 0, random: 0, legend: 0 },

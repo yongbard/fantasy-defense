@@ -31,6 +31,7 @@ export interface Mob {
   id: number; boss: boolean; s: number; hp: number; maxHp: number;
   armor: number; mres: number; speed: number; stun: number; gold: number; wood: number;
   shred: { armor: number; t: number }[]; // 발동형 방깎이 남은 시간
+  task?: string; // 과제 보스면 과제 id (boss 도 true)
 }
 export type UpgradeGroup = 'common' | 'uncommon' | 'special' | 'rare' | 'random' | 'legend'; // 특수함은 special, 히든은 legend 묶음
 export type Fx =
@@ -38,7 +39,8 @@ export type Fx =
   | { k: 'skill'; slot: number; x: number; y: number; radius: number }
   | { k: 'dead'; x: number; y: number; gold: number }
   | { k: 'alarm' } | { k: 'round'; round: number } | { k: 'boss'; round: number }
-  | { k: 'story'; idx: number } | { k: 'creep'; tier: number };
+  | { k: 'story'; idx: number } | { k: 'creep'; tier: number }
+  | { k: 'task'; id: string; ok: boolean } | { k: 'search'; w: WispKind };
 export interface GameState {
   v: 1; seed: number; rng: Rng;
   round: number; roundT: number; phase: 'wave' | 'boss' | 'won' | 'lost'; lostBy: 'line' | 'boss' | 'story' | null;
@@ -47,6 +49,8 @@ export interface GameState {
   extraWisps: Record<ExtraWisp, number>;
   storyIdx: number; storyHp: number; storyChoice: boolean; // storyIdx 13 이면 다 깸, storyChoice = 10번 고르기 대기
   creepTier: number; creepKills: number; creepHp: number; creepWait: number;
+  taskDone: Record<string, 'done' | 'failed'>; activeTask: { id: string; t: number } | null;
+  noWispRounds: number; searchCd: number;
   field: (UnitInst | null)[]; storage: UnitInst[]; story: (UnitInst | null)[]; creep: (UnitInst | null)[]; mobs: Mob[]; nextId: number;
   upgrades: Record<UpgradeGroup, number>;
   gambleWins: number; highRolls: number; midOpen: boolean;
