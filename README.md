@@ -2,7 +2,7 @@
 
 - JIRA: 없음 (취미)
 - 목적: 원랜디(원피스 랜덤 디펜스, 워크래프트 3 유즈맵)의 시스템을 거의 다 가져와 판타지 캐릭터로 바꾼 폰 웹 랜덤 디펜스. 혼자 하는 판만.
-- 현재 상태: 1단계(판의 뼈대) 구현 끝, 가지 phase1 (2026-12-16). 1 ~ 40라운드, 유닛 67종(흔함 ~ 전설), 위습·물품 지원·도박·조합·강화·보관함·이어 하기. 배포 전, 폰 확인 전.
+- 현재 상태: 1단계(판의 뼈대) 배포 (2026-12-16) https://yongbard.github.io/fantasy-defense/ (공개 레포 yongbard/fantasy-defense, main push 시 Actions 가 시험·빌드·배포). 1 ~ 40라운드, 유닛 67종(흔함 ~ 전설), 위습·물품 지원·도박·조합·강화·보관함·이어 하기. 폰 확인 전.
 
 ## 데이터
 
@@ -69,4 +69,4 @@ npm run build        dist/ 에 배포 파일
 
 - 로컬: C:\Users\USER\Desktop\yongbeom\fantasy_defense_261216
 - 서버: 없음
-- 배포: 아직 없음 (레포 이름 미정)
+- 배포: https://yongbard.github.io/fantasy-defense/ (레포 yongbard/fantasy-defense)
